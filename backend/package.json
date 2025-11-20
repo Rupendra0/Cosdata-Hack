@@ -1,0 +1,33 @@
+{
+  "name": "faq-assistant-backend",
+  "version": "1.0.0",
+  "description": "Backend for Smart FAQ Assistant using Cosdata OSS",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "keywords": [
+    "cosdata",
+    "vector-search",
+    "faq",
+    "ai"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@huggingface/inference": "^4.13.3",
+    "@xenova/transformers": "^2.17.2",
+    "axios": "^1.6.2",
+    "cors": "^2.8.5",
+    "cosdata-sdk": "^0.2.2",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "multer": "^1.4.5-lts.1",
+    "uuid": "^9.0.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2"
+  }
+}
