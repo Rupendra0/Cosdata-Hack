@@ -16,11 +16,16 @@ router.post('/', async (req, res) => {
     }
 
     // Search using Cosdata vector search
-    const results = await cosdataService.searchFAQs(query, topK);
+    const { results, diagnostics } = await cosdataService.searchFAQs(query, topK, {
+      applyScoreFilter: true,
+      minAbsoluteScore: 0.25,
+      minRelativeScore: 0.4,
+    });
 
     res.json({ 
       success: true, 
       data: results,
+      diagnostics,
       query,
     });
   } catch (error) {

@@ -4,7 +4,7 @@ Write-Host "🧪 Testing Smart FAQ Assistant" -ForegroundColor Cyan
 Write-Host "==============================" -ForegroundColor Cyan
 Write-Host ""
 
-$baseUrl = "http://localhost:5000"
+$baseUrl = "http://localhost:5050"
 
 # Test 1: Health Check
 Write-Host "1️⃣ Testing health endpoint..." -ForegroundColor Yellow

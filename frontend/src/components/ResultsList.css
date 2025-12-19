@@ -59,6 +59,12 @@
   color: var(--text-secondary);
 }
 
+.no-results-subtext {
+  margin: 0.5rem 0 0;
+  color: var(--text-tertiary, #5f6b7c);
+  font-size: 0.9rem;
+}
+
 .results-grid {
   display: grid;
   gap: 1.75rem;

@@ -1,5 +1,8 @@
 import { createClient } from 'cosdata-sdk';
 import { HfInference } from '@huggingface/inference';
+import dotenv from 'dotenv';
+
+dotenv.config();
 
 let localEmbeddingPipelinePromise = null;
 
@@ -16,6 +19,10 @@ async function getLocalEmbeddingPipeline(modelId) {
 
 const COSDATA_HOST = process.env.COSDATA_API_URL || 'http://localhost:8443';
 console.log(`COSDATA_API_URL is : ${COSDATA_HOST}`);
+const COSDATA_USERNAME = process.env.COSDATA_USERNAME || 'admin';
+// Cosdata container can initialize with an empty admin key in non-interactive runs.
+// Allow override via env, but default to empty to match local Docker behavior.
+const COSDATA_PASSWORD = process.env.COSDATA_PASSWORD ?? '';
 const HF_API_KEY = process.env.HUGGINGFACE_API_KEY;
 
 // Initialize Hugging Face client (works without API key but has rate limits)
@@ -25,13 +32,18 @@ class CosdataService {
   constructor() {
     this.collectionName = 'faq_collection';
     this.indexName = 'faq_dense_index';
-    this.embeddingModel = 'sentence-transformers/all-MiniLM-L6-v2'; // Free, 384 dimensions
-    this.localEmbeddingModel = 'Xenova/all-MiniLM-L6-v2';
+    this.embeddingModel = 'BAAI/bge-small-en-v1.5'; // Higher-quality, 384 dimensions
+    this.localEmbeddingModel = 'Xenova/bge-small-en-v1.5';
     this.dimension = 384;
     this.client = null;
     this.collection = null;
     this.initialized = false;
     this.remoteEmbeddingsHealthy = Boolean(HF_API_KEY);
+
+    console.log('🧠 Embedding stack configured -> remote:', this.embeddingModel, 'local fallback:', this.localEmbeddingModel);
+    if (!HF_API_KEY) {
+      console.warn('⚠️ HUGGINGFACE_API_KEY is not set. Remote embeddings are disabled until the key is provided.');
+    }
     
     // In-memory vector store (fallback when Cosdata unavailable)
     this.vectorStore = [];
@@ -45,8 +57,8 @@ class CosdataService {
       // Create Cosdata client
       this.client = createClient({
         host: COSDATA_HOST,
-        username: 'admin',
-        password: 'admin123',
+        username: COSDATA_USERNAME,
+        password: COSDATA_PASSWORD,
         verifySSL: false
       });
 
@@ -141,18 +153,34 @@ class CosdataService {
   }
 
   // Search FAQs by semantic similarity
-  async searchFAQs(query, topK = 5) {
+  async searchFAQs(query, topK = 5, options = {}) {
+    const {
+      applyScoreFilter = false,
+      minAbsoluteScore = 0.25,
+      minRelativeScore = 0.4,
+    } = options;
+
     try {
       await this.initialize();
 
       const embedding = await this.generateEmbedding(query);
+      const diagnostics = {
+        query,
+        totalResults: 0,
+        filteredResults: 0,
+        droppedResults: 0,
+        appliedFilter: applyScoreFilter,
+        minAbsoluteScore,
+        minRelativeScore,
+      };
 
       // Try Cosdata first, fallback to in-memory
       if (this.collection) {
         const rawResults = await this.collection.getSearch().dense({
           query_vector: embedding,
           top_k: topK,
-          return_raw_text: true
+          return_raw_text: true,
+          include_metadata: true
         });
 
         const normalized = Array.isArray(rawResults?.results)
@@ -165,10 +193,23 @@ class CosdataService {
           console.debug('Cosdata raw search payload:', rawResults);
         }
 
+        // Ensure metadata/text are present; fetch from vectors API when missing
         const enriched = await this.attachMetadata(normalized);
 
-        console.log(`🔍 Search completed: ${enriched.length} results`);
-        return enriched;
+        diagnostics.totalResults = enriched.length;
+
+        const { results: filteredResults, stats } = applyScoreFilter
+          ? this.applyScoreThreshold(enriched, minAbsoluteScore, minRelativeScore)
+          : { results: enriched, stats: { filteredResults: enriched.length, droppedResults: 0, topScore: enriched[0]?.score ?? null, effectiveThreshold: minAbsoluteScore, reason: null } };
+
+        diagnostics.filteredResults = stats.filteredResults;
+        diagnostics.droppedResults = stats.droppedResults;
+        diagnostics.topScore = stats.topScore ?? null;
+        diagnostics.effectiveThreshold = stats.effectiveThreshold ?? null;
+        diagnostics.reason = stats.reason || null;
+
+        console.log(`🔍 Search completed: ${filteredResults.length} results`);
+        return { results: filteredResults, diagnostics };
       } else {
         // Fallback: In-memory search
         const results = this.vectorStore.map(item => {
@@ -183,13 +224,60 @@ class CosdataService {
           .sort((a, b) => b.score - a.score)
           .slice(0, topK);
 
-        console.log(`🔍 Search completed: ${topResults.length} results`);
-        return topResults;
+        diagnostics.totalResults = topResults.length;
+
+        const { results: filteredResults, stats } = applyScoreFilter
+          ? this.applyScoreThreshold(topResults, minAbsoluteScore, minRelativeScore)
+          : { results: topResults, stats: { filteredResults: topResults.length, droppedResults: 0, topScore: topResults[0]?.score ?? null, effectiveThreshold: minAbsoluteScore, reason: null } };
+
+        diagnostics.filteredResults = stats.filteredResults;
+        diagnostics.droppedResults = stats.droppedResults;
+        diagnostics.topScore = stats.topScore ?? null;
+        diagnostics.effectiveThreshold = stats.effectiveThreshold ?? null;
+        diagnostics.reason = stats.reason || null;
+
+        console.log(`🔍 Search completed: ${filteredResults.length} results`);
+        return { results: filteredResults, diagnostics };
       }
     } catch (error) {
       console.error('❌ Error searching FAQs:', error.message);
       throw error;
     }
+  }
+
+  applyScoreThreshold(results = [], minAbsoluteScore, minRelativeScore) {
+    if (!Array.isArray(results) || results.length === 0) {
+      return {
+        results: [],
+        stats: {
+          filteredResults: 0,
+          droppedResults: 0,
+          topScore: null,
+          effectiveThreshold: minAbsoluteScore,
+          reason: null,
+        },
+      };
+    }
+
+    const topScore = typeof results[0]?.score === 'number' ? results[0].score : null;
+    const relativeThreshold = topScore !== null ? topScore * minRelativeScore : 0;
+    const effectiveThreshold = Math.max(minAbsoluteScore, relativeThreshold || 0);
+
+    const filteredResults = results.filter((result) => {
+      const score = typeof result.score === 'number' ? result.score : 0;
+      return score >= effectiveThreshold;
+    });
+
+    return {
+      results: filteredResults,
+      stats: {
+        filteredResults: filteredResults.length,
+        droppedResults: results.length - filteredResults.length,
+        topScore,
+        effectiveThreshold,
+        reason: filteredResults.length === 0 && results.length > 0 ? 'NO_STRONG_MATCH' : null,
+      },
+    };
   }
 
   // Helper: Calculate cosine similarity
@@ -211,7 +299,7 @@ class CosdataService {
 
         const normalized = this.normalizeEmbeddingOutput(result);
         if (normalized?.length) {
-          console.log('✅ Generated embedding via Hugging Face Inference API');
+          console.log(`✅ Generated embedding via Hugging Face Inference API (${this.embeddingModel})`);
           return normalized;
         }
       } catch (error) {
@@ -231,7 +319,7 @@ class CosdataService {
     try {
       const embedder = await getLocalEmbeddingPipeline(this.localEmbeddingModel);
       const output = await embedder(text, { pooling: 'mean', normalize: true });
-      console.log('✅ Generated embedding locally (transformers.js)');
+      console.log(`✅ Generated embedding locally via transformers.js (${this.localEmbeddingModel})`);
       return Array.from(output.data);
     } catch (error) {
       console.error('Local embedding fallback failed:', error.message);
@@ -299,6 +387,16 @@ class CosdataService {
       const vectorId = result.id || result.document_id;
       if (!vectorId) {
         return result;
+      }
+
+      const hasMetadata = result.metadata && Object.keys(result.metadata).length > 0;
+      const hasText = result.text || result.raw_text;
+      if (hasMetadata && hasText) {
+        return {
+          ...result,
+          metadata: result.metadata,
+          text: result.text || result.raw_text,
+        };
       }
 
       try {

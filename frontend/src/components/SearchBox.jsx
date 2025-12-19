@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import './SearchBox.css';
 
-const API_URL = 'http://localhost:5000/api';
+const API_URL = 'http://localhost:5050/api';
 const MIN_SUGGEST_LENGTH = 2;
 const SUGGESTION_DEBOUNCE = 250;
 
-function SearchBox({ setSearchResults, setIsLoading, defaultSuggestions = [] }) {
+function SearchBox({ setSearchResults, setIsLoading, defaultSuggestions = [], setSearchMeta = () => {} }) {
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState([]);
   const [isSuggesting, setIsSuggesting] = useState(false);
@@ -24,9 +24,13 @@ function SearchBox({ setSearchResults, setIsLoading, defaultSuggestions = [] }) 
 
   const executeSearch = useCallback(async (searchTerm) => {
     const trimmed = searchTerm?.trim();
-    if (!trimmed) return;
+    if (!trimmed) {
+      setSearchMeta(null);
+      return;
+    }
 
     setIsLoading(true);
+    setSearchMeta(null);
 
     try {
       const response = await fetch(`${API_URL}/search`, {
@@ -39,16 +43,19 @@ function SearchBox({ setSearchResults, setIsLoading, defaultSuggestions = [] }) 
 
       if (data.success) {
         setSearchResults(dedupeResults(data.data));
+        setSearchMeta(data.diagnostics || null);
       } else {
         setSearchResults([]);
+        setSearchMeta({ error: data.error || 'Search failed' });
       }
     } catch (error) {
       console.error('Search error:', error);
       setSearchResults([]);
+      setSearchMeta({ error: error.message || 'Search failed' });
     } finally {
       setIsLoading(false);
     }
-  }, [dedupeResults, setIsLoading, setSearchResults]);
+  }, [dedupeResults, setIsLoading, setSearchResults, setSearchMeta]);
 
   const handleSearch = (event) => {
     event.preventDefault();

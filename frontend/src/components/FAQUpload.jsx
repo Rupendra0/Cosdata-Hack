@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import './FAQUpload.css';
 
-const API_URL = 'http://localhost:5000/api';
+const API_URL = 'http://localhost:5050/api';
 
 function FAQUpload({ onFaqAdded }) {
   const [question, setQuestion] = useState('');

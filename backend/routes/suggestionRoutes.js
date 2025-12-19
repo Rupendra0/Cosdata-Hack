@@ -14,7 +14,11 @@ router.get('/', async (req, res) => {
       return res.json({ success: true, data: [] });
     }
 
-    const matches = await cosdataService.searchFAQs(rawQuery, limit * 2);
+    const { results: matches } = await cosdataService.searchFAQs(rawQuery, limit * 2, {
+      applyScoreFilter: true,
+      minAbsoluteScore: 0.45,
+      minRelativeScore: 0.6,
+    });
 
     const seen = new Set();
     const suggestions = [];

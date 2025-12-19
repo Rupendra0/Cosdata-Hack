@@ -4,11 +4,12 @@ import FAQUpload from './components/FAQUpload';
 import SearchBox from './components/SearchBox';
 import ResultsList from './components/ResultsList';
 
-const API_URL = 'http://localhost:5000/api';
+const API_URL = 'http://localhost:5050/api';
 
 function App() {
   const [searchResults, setSearchResults] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [resultMeta, setResultMeta] = useState(null);
   const [faqSummary, setFaqSummary] = useState({
     totalFaqs: 0,
     topCategory: null,
@@ -95,11 +96,13 @@ function App() {
           <SearchBox 
             setSearchResults={setSearchResults}
             setIsLoading={setIsLoading}
+            setSearchMeta={setResultMeta}
             defaultSuggestions={faqSummary.suggestions}
           />
           <ResultsList 
             results={searchResults}
             isLoading={isLoading}
+            meta={resultMeta}
           />
         </div>
       </main>

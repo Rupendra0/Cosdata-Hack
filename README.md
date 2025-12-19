@@ -46,12 +46,18 @@ docker pull cosdataio/cosdata:latest
 # Run the container
 docker run -d --name cosdata-server -p 8443:8443 -p 50051:50051 cosdataio/cosdata:latest
 
+
 # Verify it's running
 docker ps
-curl http://localhost:8443/health
+
+# NOTE: This Cosdata image may not expose /health (it can return 404).
+# Instead, create a session and then call an authenticated endpoint.
+curl -sS -X POST http://localhost:8443/auth/create-session \
+  -H "Content-Type: application/json" \
+  -d '{"username":"admin","password":""}'
 ```
 
-✅ You should see: `{"status": "healthy"}`
+✅ You should see a JSON response containing an `access_token`.
 
 📖 **Detailed setup:** See [COSDATA_SETUP.md](./COSDATA_SETUP.md)
 
@@ -69,8 +75,14 @@ npm install
 
 The `.env` file is already created with default settings:
 ```
-PORT=5000
+PORT=5050
 COSDATA_API_URL=http://localhost:8443
+```
+
+If needed, you can also set Cosdata credentials (local Docker commonly uses an empty admin key):
+```
+COSDATA_USERNAME=admin
+COSDATA_PASSWORD=
 ```
 
 **Optional:** Add Hugging Face API key for better rate limits (free):
@@ -84,7 +96,7 @@ HUGGINGFACE_API_KEY=your_key_from_https://huggingface.co/settings/tokens
 ```powershell
 cd backend
 npm run dev
-# Server runs on http://localhost:5000
+# Server runs on http://localhost:5050
 ```
 
 **Terminal 2 - Frontend:**
@@ -148,7 +160,7 @@ smart-faq-assistant/
 
 ## 🎓 How It Works
 
-1. **FAQ Upload**: Questions and answers are converted to 384-dimensional vector embeddings using Hugging Face's `sentence-transformers/all-MiniLM-L6-v2` model (FREE!)
+1. **FAQ Upload**: Questions and answers are converted to 384-dimensional vector embeddings using Hugging Face's `BAAI/bge-small-en-v1.5` model (FREE!)
 2. **Vector Storage**: Embeddings stored in Cosdata OSS vector database with metadata (answer, category, timestamp)
 3. **Semantic Search**: User queries are converted to vectors and matched using cosine similarity in Cosdata
 4. **Ranked Results**: Most relevant FAQs returned with similarity scores
@@ -163,7 +175,7 @@ smart-faq-assistant/
 This project uses **100% FREE** embedding generation:
 
 **Hugging Face Inference API** (No credit card required!)
-- Model: `sentence-transformers/all-MiniLM-L6-v2`
+- Model: `BAAI/bge-small-en-v1.5`
 - Dimensions: 384
 - Rate Limit: ~1000 requests/hour without API key
 - With free API key: Much higher limits
@@ -232,7 +244,7 @@ docker restart cosdata-server
 ```
 
 **Backend won't start?**
-- Check if port 5000 is available: `netstat -an | findstr 5000`
+- Check if port 5050 is available: `netstat -an | findstr 5050`
 - Ensure Cosdata is running: `curl http://localhost:8443/health`
 - Check backend logs for errors
 
@@ -248,9 +260,9 @@ docker restart cosdata-server
 - Restart backend server
 
 **Frontend shows connection error?**
-- Ensure backend is running on port 5000
+- Ensure backend is running on port 5050
 - Check browser console for CORS errors
-- Verify `http://localhost:5000/health` returns OK
+- Verify `http://localhost:5050/health` returns OK
 
 ## 🎯 Business Value
 

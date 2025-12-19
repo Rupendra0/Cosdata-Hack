@@ -38,11 +38,21 @@ docker ps
 # Check logs
 docker logs cosdata-server
 
-# Test the health endpoint
-curl http://localhost:8443/health
+# Verify API is reachable
+# NOTE: This Cosdata image may not expose /health (it can return 404).
+# Instead, test auth and then hit an authenticated endpoint.
+
+# 1) Create a session (local docker often initializes with an empty admin key)
+curl -sS -X POST http://localhost:8443/auth/create-session \
+  -H "Content-Type: application/json" \
+  -d '{"username":"admin","password":""}'
+
+# 2) Use the returned access_token to list collections
+curl -sS http://localhost:8443/vectordb/collections \
+  -H "Authorization: Bearer <PASTE_ACCESS_TOKEN_HERE>"
 ```
 
-You should see: `{"status": "healthy"}`
+You should see a JSON response containing an `access_token`, then a JSON list of collections.
 
 ## 🛑 Managing the Container
 
@@ -85,10 +95,10 @@ docker run -d `
 
 ## 🔧 Configuration
 
-The backend is already configured to connect to:
+The backend is configured to connect to:
 - **Host:** `http://localhost:8443`
-- **Username:** `admin`
-- **Password:** `admin`
+- **Username:** `admin` (override with `COSDATA_USERNAME`)
+- **Password/Admin key:** empty by default for local Docker (override with `COSDATA_PASSWORD`)
 
 Check `backend/.env` if you need to modify these settings.
 

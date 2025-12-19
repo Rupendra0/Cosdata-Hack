@@ -6,7 +6,7 @@ You now have a fully functional **Smart FAQ Assistant** with:
 
 ### ✅ Backend (Node.js + Express)
 - Cosdata OSS SDK integration
-- FREE Hugging Face embeddings (`all-MiniLM-L6-v2`)
+- FREE Hugging Face embeddings (`BAAI/bge-small-en-v1.5`)
 - REST API for FAQ management and semantic search
 - All dependencies installed
 
@@ -47,7 +47,7 @@ cd C:\Users\ASUS\Desktop\Hacker\smart-faq-assistant\backend
 npm run dev
 
 # You should see:
-# 🚀 Server running on http://localhost:5000
+# 🚀 Server running on http://localhost:5050
 ```
 
 ### Step 3: Start Frontend
@@ -94,7 +94,7 @@ npm run dev
 
 The project uses **Hugging Face** for FREE embedding generation:
 
-- **Model**: `sentence-transformers/all-MiniLM-L6-v2`
+- **Model**: `BAAI/bge-small-en-v1.5`
 - **Dimensions**: 384
 - **Cost**: $0 (completely free!)
 - **Rate Limit**: ~1000 requests/hour without API key
@@ -210,7 +210,7 @@ npm run dev
 ## 📝 Project Links
 
 - **Cosdata**: https://github.com/cosdata/cosdata
-- **Hugging Face**: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+- **Hugging Face**: https://huggingface.co/BAAI/bge-small-en-v1.5
 - **Your Project**: `C:\Users\ASUS\Desktop\Hacker\smart-faq-assistant`
 
 ---

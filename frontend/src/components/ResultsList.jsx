@@ -5,7 +5,7 @@ const formatAnswer = (text = '') => {
   return text.length > 220 ? `${text.slice(0, 220)}…` : text;
 };
 
-function ResultsList({ results, isLoading }) {
+function ResultsList({ results, isLoading, meta }) {
   if (isLoading) {
     return (
       <div className="results-list">
@@ -17,22 +17,51 @@ function ResultsList({ results, isLoading }) {
     );
   }
 
+  const noStrongMatch = meta?.reason === 'NO_STRONG_MATCH';
+  const errorMessage = meta?.error;
+  const baseMessage = (() => {
+    if (errorMessage) {
+      return `We couldn't complete that search: ${errorMessage}`;
+    }
+    if (noStrongMatch) {
+      const query = meta?.query ? `“${meta.query}”` : 'your search';
+      return `No strong matches for ${query}. Try rephrasing or upload a new FAQ.`;
+    }
+    return 'Use the live suggestions above to pick a question or type your own.';
+  })();
+
   if (!results || results.length === 0) {
     return (
       <div className="results-list empty">
-        <p className="no-results">Use the live suggestions above to pick a question or type your own.</p>
+        <p className="no-results">{baseMessage}</p>
+        {noStrongMatch && (
+          <p className="no-results-subtext">
+            Checked {meta?.totalResults || 0} candidates, but none cleared the
+            {' '}
+            {meta?.effectiveThreshold ? `${(meta.effectiveThreshold * 100).toFixed(0)}%` : 'confidence'}
+            {' '}confidence bar.
+          </p>
+        )}
       </div>
     );
   }
+
+  const subtitle = meta?.appliedFilter && meta?.effectiveThreshold
+    ? `Showing ${results.length} answers above ${(meta.effectiveThreshold * 100).toFixed(0)}% confidence`
+    : `Showing ${results.length} most relevant answers`;
 
   return (
     <div className="results-list">
       <div className="results-toolbar">
         <div>
           <p className="results-title">Search results</p>
-          <p className="results-subtitle">Showing {results.length} most relevant answers</p>
+          <p className="results-subtitle">{subtitle}</p>
         </div>
-        <span className="chip">Best match first</span>
+        <span className="chip">
+          {meta?.droppedResults && meta.droppedResults > 0
+            ? `Filtered ${meta.droppedResults} low scores`
+            : 'Best match first'}
+        </span>
       </div>
 
       <div className="results-grid">
